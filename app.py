@@ -1,20 +1,83 @@
-from db import Base, SessionLocal, engine
-
+import logging
+from time import time
 from flask import Flask, request, jsonify, abort
-from models import Task
+from prometheus_client import generate_latest, CONTENT_TYPE_LATEST
+
 from contextlib import contextmanager
+from db import Base, SessionLocal, engine
+from models import Task
 from constants import ALLOWED_STATUSES
+from metrics import REQUEST_COUNT, REQUEST_LATENCY
+
 
 Base.metadata.create_all(bind=engine)
 
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)s | %(message)s",
+    handlers=[
+        logging.FileHandler("app.log", encoding="utf-8"),
+        logging.StreamHandler()
+    ]
+)
+
+log = logging.getLogger('werkzeug')
+log.setLevel(logging.ERROR)
+
 app = Flask(__name__)
+
+@app.before_request
+def start_timer():
+    request.start_time = time()
+
+@app.after_request
+def record_metrics(response):
+    try:
+        duration = time() - request.start_time
+    except AttributeError:
+        duration = 0
+
+    endpoint = request.url_rule.rule if request.url_rule else "unknown"
+
+    REQUEST_COUNT.labels(
+        method=request.method,
+        endpoint=endpoint,
+        status=response.status_code
+    ).inc()
+
+    REQUEST_LATENCY.labels(
+        endpoint=endpoint
+    ).observe(duration)
+
+    logging.info(
+        f"{request.method} {endpoint} {response.status_code} {duration:.3f}s"
+    )
+
+    return response
+
+@app.route("/metrics", methods=["GET"])
+def get_metrics():
+    return generate_latest(), 200, {"Content-Type": CONTENT_TYPE_LATEST}
+
+@app.errorhandler(Exception)
+def handle_exception(e):
+    logging.exception(
+        f"Unhandled Exception Occurred | path={request.path} | method={request.method}"
+        )
+    return {"error": "Internal server error"}, 500
 
 @app.errorhandler(404)
 def not_found(error):
+    logging.info(
+        f"404 Not Found | path={request.path} | method={request.method}"
+        )
     return {"error": "Resource not found"}, 404
 
 @app.errorhandler(400)
 def bad_request(error): 
+    logging.warning(
+        f"400 Bad Request | path={request.path} | method={request.method}"
+        )
     return {"error": "Bad request"}, 400
 
 @contextmanager
