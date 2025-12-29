@@ -1,0 +1,14 @@
+import os
+
+class Config:
+    SECRET_KEY = os.getenv("SECRET_KEY", "dev-key-123")
+    SQLALCHEMY_DATABASE_URI = "sqlite:///./tasks.db"
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+    JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "super-secret-key")
+    
+    # Настройки Redis для кэша
+    CACHE_TYPE = 'RedisCache'
+    CACHE_REDIS_HOST = 'localhost'
+    CACHE_REDIS_PORT = 6379
+    CACHE_REDIS_DB = 0
+    CACHE_DEFAULT_TIMEOUT = 300

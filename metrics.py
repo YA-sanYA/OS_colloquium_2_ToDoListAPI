@@ -1,4 +1,7 @@
-from prometheus_client import Counter, Histogram
+from flask import Blueprint
+from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_LATEST
+
+metrics_bp = Blueprint('metrics', __name__)
 
 REQUEST_COUNT = Counter(
     "http_requests_total",
@@ -11,3 +14,7 @@ REQUEST_LATENCY = Histogram(
     "Request latency",
     ["endpoint"]
 )
+
+@metrics_bp.route("/metrics")
+def get_metrics():
+    return generate_latest(), 200, {"Content-Type": CONTENT_TYPE_LATEST}
