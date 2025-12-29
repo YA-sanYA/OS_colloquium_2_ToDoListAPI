@@ -3,6 +3,7 @@ from time import time
 from flask import Flask, request, jsonify, abort
 from prometheus_client import generate_latest, CONTENT_TYPE_LATEST
 from flask_jwt_extended import JWTManager, create_access_token, jwt_required, get_jwt_identity
+from flask_caching import Cache
 
 from contextlib import contextmanager
 from db import Base, SessionLocal, engine
@@ -28,6 +29,14 @@ app = Flask(__name__)
 
 app.config["JWT_SECRET_KEY"] = "super-secret-key"  # потом вынести в .env
 jwt = JWTManager(app)
+
+app.config['CACHE_TYPE'] = 'RedisCache'
+app.config['CACHE_REDIS_HOST'] = 'localhost'
+app.config['CACHE_REDIS_PORT'] = 6379
+app.config['CACHE_REDIS_DB'] = 0
+app.config['CACHE_DEFAULT_TIMEOUT'] = 60
+
+cache = Cache(app)
 
 @app.before_request
 def start_timer():
@@ -101,6 +110,12 @@ def get_session():
     finally:
         session.close()
 
+def invalidate_cache(user_id, task_id=None):
+    cache.delete(f"task_list_{user_id}")
+
+    if task_id:
+        cache.delete(f"task_detail_{user_id}_{task_id}")
+
 @app.route("/metrics", methods=["GET"])
 def get_metrics():
     return generate_latest(), 200, {"Content-Type": CONTENT_TYPE_LATEST}
@@ -145,16 +160,28 @@ def login():
 @jwt_required()
 def get_tasks():
     user_id = get_jwt_identity()
+    cache_key = f"task_list_{user_id}"
+
+    cached_tasks = cache.get(cache_key)
+    if cached_tasks:
+        return jsonify(cached_tasks), 200
 
     with get_session() as session:
         tasks = session.query(Task).filter_by(user_id=user_id).all()
+        tasks_data = [task.to_dict() for task in tasks]
 
-        return jsonify([task.to_dict() for task in tasks]), 200
+        cache.set(cache_key, tasks_data, timeout=300)
+        return jsonify(tasks_data), 200
 
 @app.route("/tasks/<int:task_id>", methods=["GET"])
 @jwt_required()
 def get_task(task_id):
     user_id = get_jwt_identity()
+    cache_key = f"task_detail_{user_id}_{task_id}"
+
+    cached_task = cache.get(cache_key)
+    if cached_task:
+        return jsonify(cached_task), 200
 
     with get_session() as session:
         task = session.query(Task).filter(
@@ -165,6 +192,8 @@ def get_task(task_id):
         if not task:
             abort(404)
 
+        task_data = task.to_dict()
+        cache.set(cache_key, task_data, timeout=300)
         return jsonify(task.to_dict()), 200
 
 @app.route("/tasks", methods=["POST"])
@@ -186,6 +215,8 @@ def create_task():
     with get_session() as session:
         session.add(task)
         session.commit()
+
+        invalidate_cache(user_id)
 
         return jsonify(task.to_dict()), 201
 
@@ -213,6 +244,8 @@ def update_task(task_id):
 
         session.commit()
 
+        invalidate_cache(user_id, task_id)
+
         return jsonify(task.to_dict()), 200
 
 @app.route("/tasks/<int:task_id>", methods=["DELETE"])
@@ -231,6 +264,8 @@ def delete_task(task_id):
 
         session.delete(task)
         session.commit()
+
+        invalidate_cache(user_id, task_id)
 
         return {"message": "Task deleted successfully"}, 200
 
@@ -254,6 +289,8 @@ def update_status(task_id):
 
         task.status = data["status"]
         session.commit()
+
+        invalidate_cache(user_id, task_id)
 
         return jsonify(task.to_dict()), 200
 
