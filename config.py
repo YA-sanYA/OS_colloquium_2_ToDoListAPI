@@ -8,7 +8,10 @@ class Config:
     
     # Настройки Redis для кэша
     CACHE_TYPE = 'RedisCache'
-    CACHE_REDIS_HOST = 'localhost'
+    CACHE_REDIS_HOST = os.getenv("CACHE_REDIS_HOST", "localhost")
     CACHE_REDIS_PORT = 6379
     CACHE_REDIS_DB = 0
     CACHE_DEFAULT_TIMEOUT = 300
+
+    # Настройки Limiter
+    RATELIMIT_STORAGE_URI = f"redis://{os.getenv('CACHE_REDIS_HOST', 'localhost')}:6379/1"

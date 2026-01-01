@@ -3,12 +3,13 @@ from flask_jwt_extended import jwt_required, get_jwt_identity
 from db import SessionLocal
 from models import Task
 from constants import ALLOWED_STATUSES
-from extensions import cache
+from extensions import cache, limiter
 from utils import invalidate_task_cache
 
 tasks_bp = Blueprint('tasks', __name__, url_prefix='/tasks')
 
 @tasks_bp.route("", methods=["GET"])
+@limiter.limit("180 per minute")
 @jwt_required()
 def get_tasks():
     user_id = int(get_jwt_identity())
@@ -24,6 +25,7 @@ def get_tasks():
         return jsonify(data), 200
 
 @tasks_bp.route("/<int:task_id>", methods=["GET"])
+@limiter.limit("180 per minute")
 @jwt_required()
 def get_task(task_id):
     user_id = int(get_jwt_identity())
@@ -40,6 +42,7 @@ def get_task(task_id):
         return jsonify(data), 200
 
 @tasks_bp.route("", methods=["POST"])
+@limiter.limit("60 per minute; 5 per second")
 @jwt_required()
 def create_task():
     data = request.get_json()
@@ -61,6 +64,7 @@ def create_task():
         return jsonify(task.to_dict()), 201
 
 @tasks_bp.route("/<int:task_id>", methods=["PUT"])
+@limiter.limit("60 per minute; 5 per second")
 @jwt_required()
 def update_task(task_id):
     data = request.get_json()
@@ -80,6 +84,7 @@ def update_task(task_id):
         return jsonify(task.to_dict()), 200
 
 @tasks_bp.route("/<int:task_id>", methods=["DELETE"])
+@limiter.limit("60 per minute; 5 per second")
 @jwt_required()
 def delete_task(task_id):
     user_id = int(get_jwt_identity())
@@ -92,6 +97,7 @@ def delete_task(task_id):
         return {"message": "Deleted"}, 200
     
 @tasks_bp.route("/<int:task_id>", methods=["PATCH"])
+@limiter.limit("60 per minute; 5 per second")
 @jwt_required()
 def update_status(task_id):
     data = request.get_json()

@@ -3,7 +3,7 @@ from time import time
 from flask import Flask, request
 from config import Config
 from db import engine, Base
-from extensions import jwt, cache
+from extensions import jwt, cache, limiter
 from metrics import metrics_bp, REQUEST_COUNT, REQUEST_LATENCY
 from routes.auth import auth_bp
 from routes.tasks import tasks_bp
@@ -18,6 +18,7 @@ def create_app():
     # Инициализация расширений
     jwt.init_app(app)
     cache.init_app(app)
+    limiter.init_app(app)
 
     # Регистрация Блупринтов
     app.register_blueprint(metrics_bp)

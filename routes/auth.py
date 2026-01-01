@@ -2,10 +2,12 @@ from flask import Blueprint, request, abort
 from flask_jwt_extended import create_access_token
 from db import SessionLocal
 from models import User
+from extensions import limiter
 
 auth_bp = Blueprint('auth', __name__, url_prefix='/auth')
 
 @auth_bp.route("/register", methods=["POST"])
+@limiter.limit("6 per minute")
 def register():
     data = request.get_json()
     if not data or "username" not in data or "password" not in data:
@@ -21,6 +23,7 @@ def register():
     return {"message": "User created"}, 201
 
 @auth_bp.route("/login", methods=["POST"])
+@limiter.limit("6 per minute")
 def login():
     data = request.get_json()
     if not data or "username" not in data or "password" not in data:
