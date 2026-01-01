@@ -5,6 +5,7 @@ from models import Task
 from constants import ALLOWED_STATUSES
 from extensions import cache, limiter
 from utils import invalidate_task_cache
+from background_tasks import process_heavy_task
 
 tasks_bp = Blueprint('tasks', __name__, url_prefix='/tasks')
 
@@ -109,3 +110,12 @@ def update_status(task_id):
         session.commit()
         invalidate_task_cache(user_id, task_id)
         return jsonify(task.to_dict()), 200
+    
+@tasks_bp.route("/export-report", methods=["POST"])
+@jwt_required()
+def export_report():
+    user_id = get_jwt_identity()
+    
+    process_heavy_task.delay(f"Отчет для пользователя {user_id}")
+    
+    return {"message": "Генерация отчета запущена в фоновом режиме"}, 202

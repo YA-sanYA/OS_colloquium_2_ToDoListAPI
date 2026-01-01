@@ -1,20 +1,38 @@
-version: '3.8'
-
 services:
-  # Flask API
+  # 1. Flask API
   web-app:
     build: .
-    ports:
-      - "5000:5000"
     environment:
-      - CACHE_REDIS_HOST=redis-server  # Имя сервиса Redis
+      - CACHE_REDIS_HOST=redis-server
       - JWT_SECRET_KEY=super-secret-key
     volumes:
       - ./tasks.db:/app/tasks.db
     depends_on:
       - redis-server
 
-  # Сервер Redis
+  # 2. Celery Worker
+  worker:
+    build: .
+    command: celery -A app.celery_app worker --loglevel=info
+    environment:
+      - CACHE_REDIS_HOST=redis-server
+    volumes:
+      - ./tasks.db:/app/tasks.db
+    depends_on:
+      - redis-server
+      - web-app
+
+  # 3. Redis
   redis-server:
     image: redis:7-alpine
     restart: always
+
+  # 4. API Gateway (Nginx)
+  gateway:
+    image: nginx:latest
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - web-app

@@ -3,7 +3,7 @@ from time import time
 from flask import Flask, request
 from config import Config
 from db import engine, Base
-from extensions import jwt, cache, limiter
+from extensions import jwt, cache, limiter, cel_init_app, celery_app
 from metrics import metrics_bp, REQUEST_COUNT, REQUEST_LATENCY
 from routes.auth import auth_bp
 from routes.tasks import tasks_bp
@@ -19,6 +19,9 @@ def create_app():
     jwt.init_app(app)
     cache.init_app(app)
     limiter.init_app(app)
+
+    # Инициализируем Celery
+    cel_init_app(app)
 
     # Регистрация Блупринтов
     app.register_blueprint(metrics_bp)
@@ -62,6 +65,7 @@ def create_app():
 
     return app
 
+app = create_app()
+
 if __name__ == "__main__":
-    app = create_app()
     app.run(debug=True)

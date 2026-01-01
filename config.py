@@ -15,3 +15,7 @@ class Config:
 
     # Настройки Limiter
     RATELIMIT_STORAGE_URI = f"redis://{os.getenv('CACHE_REDIS_HOST', 'localhost')}:6379/1"
+
+    # Настройки Celery
+    CELERY_BROKER_URL = f"redis://{os.getenv('CACHE_REDIS_HOST', 'localhost')}:6379/2"
+    CELERY_RESULT_BACKEND = f"redis://{os.getenv('CACHE_REDIS_HOST', 'localhost')}:6379/2"
