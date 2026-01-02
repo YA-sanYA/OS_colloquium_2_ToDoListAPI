@@ -11,6 +11,9 @@ from routes.tasks import tasks_bp
 # Создание таблиц
 Base.metadata.create_all(bind=engine)
 
+# Применение настроек логирования
+logging.config.dictConfig(Config.LOGGING_CONFIG)
+
 def create_app():
     app = Flask(__name__)
     app.config.from_object(Config)
@@ -44,11 +47,17 @@ def create_app():
 
     @app.after_request
     def record_metrics(response):
+        if request.path == '/metrics':
+            return response
+        
         if hasattr(request, 'start_time'):
             duration = time() - request.start_time
             endpoint = request.url_rule.rule if request.url_rule else "unknown"
+
             REQUEST_COUNT.labels(method=request.method, endpoint=endpoint, status=response.status_code).inc()
             REQUEST_LATENCY.labels(endpoint=endpoint).observe(duration)
+
+            app.logger.info(f"{request.method} {request.path} {response.status_code} {duration:.3f}s")
         return response
 
     @app.errorhandler(404)

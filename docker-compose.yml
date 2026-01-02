@@ -5,8 +5,10 @@ services:
     environment:
       - CACHE_REDIS_HOST=redis-server
       - JWT_SECRET_KEY=super-secret-key
+      - PYTHONUNBUFFERED=1
     volumes:
       - ./tasks.db:/app/tasks.db
+      - ./app.log:/app/app.log
     depends_on:
       - redis-server
 

@@ -19,3 +19,42 @@ class Config:
     # Настройки Celery
     CELERY_BROKER_URL = f"redis://{os.getenv('CACHE_REDIS_HOST', 'localhost')}:6379/2"
     CELERY_RESULT_BACKEND = f"redis://{os.getenv('CACHE_REDIS_HOST', 'localhost')}:6379/2"
+
+     # Настройки логов
+    LOGGING_CONFIG = {
+        'version': 1,
+        'disable_existing_loggers': False,
+        'formatters': {
+            'standard': {
+                'format': '%(asctime)s | %(levelname)s | %(name)s | %(message)s'
+            },
+        },
+        'handlers': {
+            'default': {
+                'level': 'INFO',
+                'formatter': 'standard',
+                'class': 'logging.StreamHandler',
+                'stream': 'ext://sys.stdout',
+            },
+            'file': {
+                'level': 'INFO',
+                'formatter': 'standard',
+                'class': 'logging.FileHandler',
+                'filename': 'app.log',
+                'mode': 'a',
+                'encoding': 'utf-8',
+            },
+        },
+        'loggers': {
+            '': {
+                'handlers': ['default', 'file'],
+                'level': 'INFO',
+                'propagate': True
+            },
+            'werkzeug': {
+                'handlers': ['default', 'file'],
+                'level': 'INFO',
+                'propagate': False
+            },
+        }
+    }
